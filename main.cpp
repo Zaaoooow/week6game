@@ -7,7 +7,13 @@
 enum class screen{
     menu,
     gameplay,
-    guide
+    guide,
+    modes
+};
+enum class gamemode{
+    classic,
+    hard,
+    endless
 };
 
 //functions
@@ -61,6 +67,7 @@ int main(){
     SetExitKey(KEY_NULL);
 
     screen current = screen::menu;
+    gamemode mode = gamemode::classic;
     bool running = true;
 
     //menu buttons
@@ -74,6 +81,15 @@ int main(){
     Rectangle resumebutton = {440, 240, 400, 90};
     Rectangle restartbutton = {440, 360, 400, 90};
     Rectangle menubutton = {440, 480, 400, 90};
+
+    //gameover buttons
+    Rectangle playagainbutton = {440, 360, 400, 90};
+    Rectangle gameovermenubutton = {440, 480, 400, 90};
+
+    //gamemode buttons
+    Rectangle classicbutton = {440, 240, 400, 90};
+    Rectangle hardbutton = {440, 360, 400, 90};
+    Rectangle endlessbutton = {440, 480, 400, 90};
 
     //create snake
     std::deque<Vector2> snake = {
@@ -100,6 +116,8 @@ int main(){
     bool gameover = false;
     bool paused = false;
 
+    bool gamewon = false;
+
     while(!WindowShouldClose() && running){
 
         //mouse detect
@@ -109,7 +127,7 @@ int main(){
         if(current == screen::menu){
             if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
                 if(CheckCollisionPointRec(mouse, playbutton)){
-                    current = screen::gameplay;
+                    current = screen::modes;
                 }
                 else if(CheckCollisionPointRec(mouse, guidebutton)){
                     current = screen::guide;
@@ -128,7 +146,29 @@ int main(){
                 }
             }
         }
-
+        //gamemode input
+        else if(current == screen::modes){
+            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
+                if(CheckCollisionPointRec(mouse, classicbutton)){
+                    mode = gamemode::classic;
+                    moveinterval = 0.15f;
+                    current = screen::gameplay;
+                }
+                else if(CheckCollisionPointRec(mouse, hardbutton)){
+                    mode = gamemode::hard;
+                    moveinterval = 0.10f;
+                    current = screen :: gameplay;
+                }
+                else if(CheckCollisionPointRec(mouse, endlessbutton)){
+                    mode = gamemode::endless;
+                    moveinterval = 0.15f;
+                    current = screen::gameplay;
+                }
+                else if(CheckCollisionPointRec(mouse, backbutton)){
+                    current = screen::menu;
+                }
+            }
+        }
         //gameplay logic
         if(current == screen::gameplay){
 
@@ -157,6 +197,7 @@ int main(){
                     score = 0;
                     gameover = false;
                     paused = false;
+                    gamewon = false;
 
                     if(CheckCollisionPointRec(mouse, menubutton)){
                         current = screen::menu;
@@ -165,22 +206,30 @@ int main(){
             }
 
             //restart game
-            if(gameover && IsKeyPressed(KEY_R)){
-                snake = {
-                    {15, 10},
-                    {14, 10},
-                    {13, 10}
-                };
+            if(gameover){
+                bool playagain = IsKeyPressed(KEY_R) || (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(mouse, playagainbutton));
+                bool returnmenu = IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(mouse, gameovermenubutton);
+                if(playagain || returnmenu){
+                    snake = {
+                        {15, 10},
+                        {14, 10},
+                        {13, 10}
+                    };
+                    direction = {1, 0};
+                    nextdirection = direction;
 
-                direction = {1, 0};
-                nextdirection = direction;
-
-                movetimer = 0.0f;
-                moveinterval = 0.15f;
-                food = spawnfood(snake);
-
-                score = 0;
-                gameover = false;
+                    movetimer = 0.0f;
+                    moveinterval = 0.15f;
+                    food = spawnfood(snake);
+                    score = 0;
+                    gameover = false;
+                    gamewon = false;
+                    paused = false;
+                    if(returnmenu){
+                        current = screen::menu;
+                    }
+                }
+                
             }
 
             //directioninput
@@ -261,6 +310,7 @@ int main(){
                         //check if board is full
                         if(snake.size() == rows * columns){
                             gameover = true;
+                            gamewon = true;
                         }
                         else{
                             food = spawnfood(snake);
@@ -311,7 +361,35 @@ int main(){
             DrawText("GUIDE", 570, 410, 40, WHITE);
             DrawText("QUIT", 580, 550, 40, WHITE);
         }
+        //draw gamemodes
+        else if(current == screen::modes){
+            DrawText("GAME MODES",
+            screenwidth / 2 - MeasureText("GAME MODES", 70) / 2,
+            80, 70, BLACK);
 
+            DrawRectangleRec(
+                classicbutton,
+                CheckCollisionPointRec(mouse, classicbutton) ? GRAY : DARKGRAY
+            );
+            DrawRectangleRec(
+                hardbutton,
+                CheckCollisionPointRec(mouse, hardbutton) ? GRAY : DARKGRAY
+            );
+            DrawRectangleRec(
+                endlessbutton,
+                CheckCollisionPointRec(mouse, endlessbutton) ? GRAY : DARKGRAY
+            );
+
+            DrawRectangleRec(
+                backbutton,
+                CheckCollisionPointRec(mouse, backbutton) ? GRAY : DARKGRAY
+            );
+
+            DrawText("CLASSIC", 550, 265, 40, WHITE);
+            DrawText("HARD", 580, 385, 40, WHITE);
+            DrawText("ENDLESS", 550, 505, 40, WHITE);
+            DrawText("BACK", 75, 55, 30, WHITE);
+        }
         //draw gameplay
         else if(current == screen::gameplay){
 
@@ -395,23 +473,21 @@ int main(){
                     Fade(BLACK, 0.7f)
                 );
 
+                const char* result = gamewon ? "YOU WIN!" : "GAME OVER";
                 DrawText(
-                    "GAME OVER",
-                    screenwidth / 2 -
-                    MeasureText("GAME OVER", 70) / 2,
-                    screenheight / 2 - 30,
+                    result,
+                    screenwidth / 2 - MeasureText(result, 70) / 2,
+                    100,
                     70,
-                    RED
+                    gamewon ? GREEN : RED
                 );
 
-                DrawText(
-                    "Press R to Restart",
-                    screenwidth / 2 -
-                    MeasureText("Press R to Restart", 30) / 2,
-                    screenheight / 2 + 50,
-                    30,
-                    WHITE
-                );
+                DrawText(TextFormat("Final Score: %i", score), 500, 230, 40, WHITE);
+                DrawRectangleRec(playagainbutton, CheckCollisionPointRec(mouse, playagainbutton) ? GRAY : DARKGRAY);
+                DrawRectangleRec(gameovermenubutton, CheckCollisionPointRec(mouse, gameovermenubutton) ? GRAY : DARKGRAY);
+
+                DrawText("PLAY AGAIN", 520, 385, 40, WHITE);
+                DrawText("MAIN MENU", 520, 505, 40, WHITE);
             }
         }
 
