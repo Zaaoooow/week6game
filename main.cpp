@@ -15,6 +15,11 @@ enum class gamemode{
     hard,
     endless
 };
+enum class poweruptype{
+    golden,
+    ice,
+    magic
+};
 
 //functions
 Vector2 spawnfood(const std::deque<Vector2>& snake){
@@ -40,9 +45,19 @@ Vector2 spawnfood(const std::deque<Vector2>& snake){
     return food;
 }
 
-int loadhighscore(){
+int loadhighscore(gamemode mode){
     int highscore = 0;
-    std::ifstream file("score.txt");
+    std::ifstream file;
+    
+    if(mode == gamemode::classic){
+        file.open("score.txt");
+    }
+    else if(mode == gamemode::hard){
+        file.open("hardscore.txt");
+    }
+    else if(mode == gamemode::endless){
+        file.open("endlessscore.txt");
+    }
 
     if(file.is_open()){
         file >> highscore;
@@ -52,8 +67,19 @@ int loadhighscore(){
     return highscore;
 }
 
-void savehighscore(int highscore){
-    std::ofstream file("score.txt");
+void savehighscore(int highscore, gamemode mode){
+    std::ofstream file;
+    
+    if(mode == gamemode::classic){
+        file.open("score.txt");
+    }
+    else if(mode == gamemode::hard){
+        file.open("hardscore.txt");
+    }
+    else if(mode == gamemode::endless){
+        file.open("endlessscore.txt");
+    }
+    
 
     if(file.is_open()){
         file << highscore;
@@ -105,14 +131,28 @@ int main(){
     //movement time
     float movetimer = 0.0f;
     float moveinterval = 0.15f;
-    const float mininterval = 0.10f;
+    float mininterval = 0.10f;
 
     //food
     Vector2 food = spawnfood(snake);
 
+    //powerups
+    Vector2 poweruppos = {0, 0};
+    poweruptype powerup = poweruptype::golden;
+    bool powerupactive = false;
+    float poweruptimer = 0.0f;
+    float powerupinterval = 10.0f;
+
+    //ice effect
+    float icetimer = 0.0f;
+    bool iceactive = false;
+
+    //extra growth
+    int pendinggrowth = 0;
+
     //game scores/variables
     int score = 0;
-    int highscore = loadhighscore();
+    int highscore = loadhighscore(mode);
     bool gameover = false;
     bool paused = false;
 
@@ -151,17 +191,23 @@ int main(){
             if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
                 if(CheckCollisionPointRec(mouse, classicbutton)){
                     mode = gamemode::classic;
+                    highscore = loadhighscore(mode);
                     moveinterval = 0.15f;
+                    mininterval = 0.10f;
                     current = screen::gameplay;
                 }
                 else if(CheckCollisionPointRec(mouse, hardbutton)){
                     mode = gamemode::hard;
+                    highscore = loadhighscore(mode);
                     moveinterval = 0.10f;
+                    mininterval = 0.06f;
                     current = screen :: gameplay;
                 }
                 else if(CheckCollisionPointRec(mouse, endlessbutton)){
                     mode = gamemode::endless;
+                    highscore = loadhighscore(mode);
                     moveinterval = 0.15f;
+                    mininterval = 0.15f;
                     current = screen::gameplay;
                 }
                 else if(CheckCollisionPointRec(mouse, backbutton)){
@@ -191,7 +237,12 @@ int main(){
                     nextdirection = direction;
 
                     movetimer = 0.0f;
-                    moveinterval = 0.15f;
+                    if(mode == gamemode::hard){
+                        moveinterval = 0.10f;
+                    }
+                    else{
+                        moveinterval = 0.15f;
+                    }
                     food = spawnfood(snake);
 
                     score = 0;
@@ -219,7 +270,12 @@ int main(){
                     nextdirection = direction;
 
                     movetimer = 0.0f;
-                    moveinterval = 0.15f;
+                    if(mode == gamemode::hard){
+                        moveinterval = 0.10f;
+                    }
+                    else{
+                        moveinterval = 0.15f;
+                    }
                     food = spawnfood(snake);
                     score = 0;
                     gameover = false;
@@ -247,7 +303,27 @@ int main(){
                     nextdirection = {1, 0};
                 }
             }
+            //powerup spawning
+            if(!gameover && !paused && current == screen::gameplay){
+                if(!powerupactive){
+                    poweruptimer += GetFrameTime();
+                    if(poweruptimer >= powerupinterval && snake.size() < rows * columns - 1){
+                        do{
+                            poweruppos = spawnfood(snake);
+                        }
+                        while(poweruppos.x == food.x && poweruppos.y == food.y);
 
+                        if(mode == gamemode::hard){
+                            powerup = poweruptype::golden;
+                        }
+                        else{
+                            powerup = (poweruptype)GetRandomValue(0, 2);
+                        }
+                        powerupactive = true;
+                        poweruptimer = 0.0f;
+                    }
+                }
+            }
             //movement timer
             if(!gameover && !paused && current == screen::gameplay){
                 movetimer += GetFrameTime();
@@ -262,9 +338,25 @@ int main(){
                 };
 
                 //wall collision
-                if(newhead.x < 0 || newhead.x >= columns ||
-                   newhead.y < 0 || newhead.y >= rows){
-                    gameover = true;
+                if(mode == gamemode::endless){
+                    if(newhead.x < 0){
+                        newhead.x = columns - 1;
+                    }
+                    else if(newhead.x >= columns){
+                        newhead.x = 0;
+                    }
+
+                    if(newhead.y < 0){
+                        newhead.y = rows - 1;
+                    }
+                    else if(newhead.y >= rows){
+                        newhead.y = 0;
+                    }
+                }
+                else{
+                    if(newhead.x < 0 || newhead.x >= columns || newhead.y < 0 || newhead.y >= rows){
+                        gameover = true;
+                    }
                 }
 
                 //self collision
@@ -295,15 +387,16 @@ int main(){
                         //save highscore
                         if(score > highscore){
                             highscore = score;
-                            savehighscore(highscore);
+                            savehighscore(highscore, mode);
                         }
 
                         //increase speed
-                        if(moveinterval > mininterval){
-                            moveinterval -= 0.0005f;
-
-                            if(moveinterval < mininterval){
-                                moveinterval = mininterval;
+                        if(mode != gamemode::endless){
+                            if(moveinterval > mininterval){
+                                moveinterval -= 0.0005f;
+                                if(moveinterval < mininterval){
+                                    moveinterval = mininterval;
+                                }
                             }
                         }
 
@@ -423,6 +516,28 @@ int main(){
                 tilesize,
                 RED
             );
+            //draw powerup
+            if(powerupactive){
+                Color powerupcolor = GOLD;
+                
+                if(powerup == poweruptype::golden){
+                    powerupcolor = GOLD;
+                }
+                else if(powerup == poweruptype::ice){
+                    powerupcolor = SKYBLUE;
+                }
+                else if(powerup == poweruptype::magic){
+                    powerupcolor = PINK;
+                }
+
+                DrawRectangle(
+                    offsetX + poweruppos.x * tilesize,
+                    offsetY + poweruppos.y * tilesize,
+                    tilesize,
+                    tilesize,
+                    powerupcolor
+                );
+            }
 
             //draw snake
             for(int i = 0; i < snake.size(); i++){
