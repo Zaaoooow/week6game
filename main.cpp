@@ -8,7 +8,8 @@ enum class screen{
     menu,
     gameplay,
     guide,
-    modes
+    modes,
+    stats
 };
 enum class gamemode{
     classic,
@@ -86,7 +87,35 @@ void savehighscore(int highscore, gamemode mode){
         file.close();
     }
 }
+//save stats
+void savestats(int games, int wins, int losses, int fruits, int powerups, int points){
+    std::ofstream file("stats.txt");
+    if(file.is_open()){
+        file << games << "\n";
+        file << wins << "\n";
+        file << losses << "\n";
+        file << fruits << "\n";
+        file << powerups << "\n";
+        file << points << "\n";
 
+        file.close();
+    }
+}
+
+//load sats
+void loadstats(int &games, int &wins, int &losses, int &fruits, int &powerups, int &points){
+    std::ifstream file("stats.txt");
+    if(file.is_open()){
+        file >> games;
+        file >> wins;
+        file >> losses;
+        file >> fruits;
+        file >> powerups;
+        file >> points;
+
+        file.close();
+    }
+}
 int main(){
     InitWindow(screenwidth, screenheight, "Dragon");
     SetTargetFPS(60);
@@ -157,6 +186,16 @@ int main(){
     bool paused = false;
 
     bool gamewon = false;
+
+    //stats 
+    int totalgames = 0;
+    int totalwins = 0;
+    int totallosses = 0;
+    int totalfruits = 0;
+    int totalpowerups = 0;
+    int totalpoints = 0;
+    bool statsrecorded = false;
+    loadstats(totalgames, totalwins, totallosses, totalfruits, totalpowerups, totalpoints);
 
     while(!WindowShouldClose() && running){
 
@@ -245,6 +284,14 @@ int main(){
                     }
                     food = spawnfood(snake);
 
+                    //reset pwoerups
+                    powerupactive = false;
+                    poweruptimer = 0.0f;
+                    iceactive = false;
+                    icetimer = 0.0f;
+                    pendinggrowth = 0;
+                    statsrecorded = false;
+
                     score = 0;
                     gameover = false;
                     paused = false;
@@ -256,6 +303,19 @@ int main(){
                 }
             }
 
+            //record game stats
+            if(gameover && !statsrecorded){
+                totalgames++;
+                if(gamewon){
+                    totalwins++;
+                }
+                else{
+                    totallosses++;
+                }
+                statsrecorded = true;
+                savestats(totalgames, totalwins, totallosses, totalfruits, totalpowerups, totalpoints);
+
+            }
             //restart game
             if(gameover){
                 bool playagain = IsKeyPressed(KEY_R) || (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(mouse, playagainbutton));
@@ -277,6 +337,13 @@ int main(){
                         moveinterval = 0.15f;
                     }
                     food = spawnfood(snake);
+                    //preset powersuop
+                    powerupactive = false;
+                    poweruptimer = 0.0f;
+                    iceactive = false;
+                    icetimer = 0.0f;
+                    pendinggrowth = 0;
+                    statsrecorded = false;
                     score = 0;
                     gameover = false;
                     gamewon = false;
@@ -324,12 +391,25 @@ int main(){
                     }
                 }
             }
+            //ice effect timer
+            if(iceactive && !gameover && !paused && current == screen::gameplay){
+                icetimer -= GetFrameTime();
+                if(icetimer <= 0.0f){
+                    iceactive = false;
+                    icetimer = 0.0f;
+                }
+            }
             //movement timer
             if(!gameover && !paused && current == screen::gameplay){
                 movetimer += GetFrameTime();
             }
+            //slow down movement
+            float effectiveinterval = moveinterval;
+            if(iceactive){
+                effectiveinterval *= 1.5f;
+            }
 
-            if(movetimer >= moveinterval && !gameover && !paused && current == screen::gameplay){
+            if(movetimer >= effectiveinterval && !gameover && !paused && current == screen::gameplay){
                 direction = nextdirection;
 
                 Vector2 newhead = {
@@ -362,10 +442,11 @@ int main(){
                 //self collision
                 bool eating = newhead.x == food.x &&
                               newhead.y == food.y;
+                bool collectingpowerup = powerupactive && newhead.x == poweruppos.x && newhead.y == poweruppos.y;
 
                 int bodycount = snake.size();
 
-                if(!eating){
+                if(!eating && (pendinggrowth == 0 || collectingpowerup)){
                     bodycount--;
                 }
 
@@ -380,9 +461,39 @@ int main(){
                 //food collision
                 if(!gameover){
                     snake.push_front(newhead);
+                    //powerup collision
+                    if(collectingpowerup){
+                        totalpowerups++;
+                        if(powerup == poweruptype::golden){
+                            score += 5;
+                            totalpoints += 5;
+                            pendinggrowth += 5;
+                            if(score > highscore){
+                                highscore = score;
+                                savehighscore(highscore, mode);
+                            }
+                        }
+                        else if(powerup == poweruptype::ice){
+                            iceactive = true;
+                            icetimer = 5.0f;
+                        }
+                        else if(powerup == poweruptype::magic){
+                            for(int i = 0; i < 3; i++){
+                                if(snake.size() > 4){
+                                    snake.pop_back();
+                                }
+                            }
+                        }
+
+                        powerupactive = false;
+                        poweruptimer = 0.0f;
+                    }
+
 
                     if(eating){
                         score++;
+                        totalfruits++;
+                        totalpoints++; 
 
                         //save highscore
                         if(score > highscore){
@@ -407,13 +518,32 @@ int main(){
                         }
                         else{
                             food = spawnfood(snake);
+
+                            if(powerupactive){
+                                if(snake.size() >= rows * columns - 1){
+                                    powerupactive = false;
+                                    poweruptimer = 0.0f;
+                                }
+                                else{
+                                    while(food.x == poweruppos.x && food.y == poweruppos.y){
+                                        food = spawnfood(snake);
+                                    }
+                                }
+                            }
                         }
+                    }
+                    else if(pendinggrowth > 0 && !collectingpowerup){
+                        pendinggrowth--;
                     }
                     else{
                         snake.pop_back();
                     }
                 }
-
+                //check if extra growth fills the board!!
+                if(!gameover && snake.size() == rows * columns){
+                    gameover = true;
+                    gamewon = true;
+                }
                 movetimer = 0.0f;
             }
         }
@@ -557,7 +687,7 @@ int main(){
             );
 
             DrawText(
-                TextFormat("Speed: %.1f", 1.0f / moveinterval),
+                TextFormat("Speed: %.1f", 1.0f / (moveinterval * (iceactive ? 1.5f : 1.0f))),
                 1020, 120, 30, BLACK
             );
 
@@ -565,6 +695,9 @@ int main(){
                 TextFormat("Best: %i", highscore),
                 1020, 160, 30, BLACK
             );
+            if(iceactive){
+                DrawText(TextFormat("Ice: %.1fs", icetimer), 1020, 200, 25, BLUE);
+            }
             //pause screen
             if(paused){
                DrawRectangle(0, 0, screenwidth, screenheight, Fade(BLACK, 0.7f));
@@ -638,5 +771,15 @@ int main(){
         EndDrawing();
     }
 
+    if(gameover && !statsrecorded){
+        totalgames++;
+        if(gamewon){
+            totalwins++;
+        }
+        else{
+            totallosses++;
+        }
+    }
+    savestats(totalgames, totalwins, totallosses, totalfruits, totalpowerups, totalpoints);
     CloseWindow();
 }
