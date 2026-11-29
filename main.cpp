@@ -1,3 +1,5 @@
+/*
+*/
 #include <raylib.h>
 #include "settings.h"
 #include <deque>
@@ -45,7 +47,6 @@ Vector2 spawnfood(const std::deque<Vector2>& snake){
 
     return food;
 }
-
 int loadhighscore(gamemode mode){
     int highscore = 0;
     std::ifstream file;
@@ -67,7 +68,6 @@ int loadhighscore(gamemode mode){
 
     return highscore;
 }
-
 void savehighscore(int highscore, gamemode mode){
     std::ofstream file;
     
@@ -120,6 +120,58 @@ int main(){
     InitWindow(screenwidth, screenheight, "Dragon");
     SetTargetFPS(60);
     SetExitKey(KEY_NULL);
+    //load textures
+    //dragon textures
+    Texture2D headup = LoadTexture("assets/dragonhead_up.png");
+    Texture2D headdown = LoadTexture("assets/dragonhead_down.png");
+    Texture2D headright = LoadTexture("assets/dragonhead_right.png");
+    Texture2D headleft = LoadTexture("assets/dragonhead_left.png");
+    Texture2D tailup = LoadTexture("assets/dragontail_up.png");
+    Texture2D taildown = LoadTexture("assets/dragontail_down.png");
+    Texture2D tailright = LoadTexture("assets/dragontail_right.png");
+    Texture2D tailleft = LoadTexture("assets/dragontail_left.png");
+    Texture2D body = LoadTexture("assets/dragonbody.png");
+    //fruit textures
+    Texture2D dragonfruit = LoadTexture("assets/dragonfruit.png");
+    Texture2D goldenfruit = LoadTexture("assets/goldenfruit.png");
+    Texture2D icefruit = LoadTexture("assets/icefruit.png");
+    Texture2D magicfruit = LoadTexture("assets/magicfruit.png");
+    //menu background
+    Texture2D menubackground = LoadTexture("assets/background.png");
+    //mode background
+    Texture2D modebackground = LoadTexture("assets/modebackground.png");
+    //stats background
+    Texture2D statbackground = LoadTexture("assets/statsbackground.png");
+    //guide background
+    Texture2D guidebackground = LoadTexture("assets/guidepage.png");
+
+    //make textures sharp
+    //dragon
+    SetTextureFilter(headup, TEXTURE_FILTER_POINT);
+    SetTextureFilter(headdown, TEXTURE_FILTER_POINT);
+    SetTextureFilter(headright, TEXTURE_FILTER_POINT);
+    SetTextureFilter(headleft, TEXTURE_FILTER_POINT);
+    SetTextureFilter(tailup, TEXTURE_FILTER_POINT);
+    SetTextureFilter(taildown, TEXTURE_FILTER_POINT);
+    SetTextureFilter(tailright, TEXTURE_FILTER_POINT);
+    SetTextureFilter(tailleft, TEXTURE_FILTER_POINT);
+    SetTextureFilter(body, TEXTURE_FILTER_POINT);
+    //fruit textures
+    SetTextureFilter(dragonfruit, TEXTURE_FILTER_POINT);
+    SetTextureFilter(goldenfruit, TEXTURE_FILTER_POINT);
+    SetTextureFilter(icefruit, TEXTURE_FILTER_POINT);
+    SetTextureFilter(magicfruit, TEXTURE_FILTER_POINT);
+    //menubackground
+    SetTextureFilter(menubackground, TEXTURE_FILTER_POINT);
+    //mode background
+    SetTextureFilter(modebackground, TEXTURE_FILTER_POINT);
+    //stats background
+    SetTextureFilter(statbackground, TEXTURE_FILTER_POINT);
+    //guide background
+    SetTextureFilter(guidebackground, TEXTURE_FILTER_POINT);
+
+
+
 
     screen current = screen::menu;
     gamemode mode = gamemode::classic;
@@ -569,6 +621,10 @@ int main(){
         //draw main menu
         if(current == screen::menu){
 
+
+            DrawTextureEx(menubackground, {0, 0}, 0, 2.0f, WHITE);
+            DrawText("Used 3 waterbuckets this week! so 7 hours coded only ):", 10, 700, 20, BLACK);
+
             DrawText(
                 "DRAGON",
                 screenwidth / 2 - MeasureText("DRAGON", 90) / 2,
@@ -601,6 +657,7 @@ int main(){
         }
         //draw gamemodes
         else if(current == screen::modes){
+            DrawTextureEx(modebackground, {0, 0}, 0, 2.0f, WHITE);
             DrawText("GAME MODES",
             screenwidth / 2 - MeasureText("GAME MODES", 70) / 2,
             80, 70, BLACK);
@@ -634,6 +691,8 @@ int main(){
         //draw gameplay
         else if(current == screen::gameplay){
 
+            ClearBackground(PURPLE);
+
             //draw grid
             for(int y = 0; y < rows; y++){
                 for(int x = 0; x < columns; x++){
@@ -657,45 +716,107 @@ int main(){
             }
 
             //draw food
-            DrawRectangle(
-                offsetX + food.x * tilesize,
-                offsetY + food.y * tilesize,
-                tilesize,
-                tilesize,
-                RED
+            DrawTextureEx(
+                dragonfruit,
+                {
+                    offsetX + food.x * tilesize,
+                    offsetY + food.y * tilesize
+                },
+                0.0f,
+                2.0f,
+                WHITE
             );
             //draw powerup
             if(powerupactive){
-                Color powerupcolor = GOLD;
-                
+                Texture2D currentpowerup = goldenfruit;
                 if(powerup == poweruptype::golden){
-                    powerupcolor = GOLD;
+                    currentpowerup = goldenfruit;
                 }
                 else if(powerup == poweruptype::ice){
-                    powerupcolor = SKYBLUE;
+                    currentpowerup = icefruit;
                 }
                 else if(powerup == poweruptype::magic){
-                    powerupcolor = PINK;
+                    currentpowerup = magicfruit;
                 }
 
-                DrawRectangle(
-                    offsetX + poweruppos.x * tilesize,
-                    offsetY + poweruppos.y * tilesize,
-                    tilesize,
-                    tilesize,
-                    powerupcolor
+                DrawTextureEx(
+                    currentpowerup,
+                    {
+                        offsetX + poweruppos.x * tilesize,
+                        offsetY + poweruppos.y * tilesize
+                    },
+                    0.0f,
+                    2.0f,
+                    WHITE
                 );
             }
 
             //draw snake
             for(int i = 0; i < snake.size(); i++){
-                DrawRectangle(
-                    offsetX + snake[i].x * tilesize,
-                    offsetY + snake[i].y * tilesize,
-                    tilesize,
-                    tilesize,
-                    i == 0 ? PURPLE : GREEN
+                Texture2D currenttexture = body;
+                
+                //headdirection
+                if(i == 0){
+                    if(direction.x == 1){
+                        currenttexture = headright;
+                    }
+                    else if(direction.x == -1){
+                        currenttexture = headleft;
+                    }
+                    else if(direction.y == -1){
+                        currenttexture = headup;
+                    }
+                    else if(direction.y == 1){
+                        currenttexture = headdown;
+                    }
+                }
+                // tail direction
+                else if(i == snake.size() - 1){
+                    Vector2 taildirection = {
+                        snake[i].x - snake[i - 1].x,
+                        snake[i].y - snake[i - 1].y
+                    };
+
+                    //fix direction for endless mode
+                    if(taildirection.x > 1){
+                        taildirection.x = -1;
+                    }
+                    else if(taildirection.x < -1){
+                        taildirection.x = 1;
+                    }
+
+                    if(taildirection.y > 1){
+                        taildirection.y = -1;
+                    }
+                    else if(taildirection.y < -1){
+                        taildirection.y = 1;
+                    }
+
+                    if(taildirection.x == 1){
+                        currenttexture = tailleft;
+                    }
+                    else if(taildirection.x == -1){
+                        currenttexture = tailright;
+                    }
+                    else if(taildirection.y == -1){
+                        currenttexture = taildown;
+                    }
+                    else if(taildirection.y == 1){
+                        currenttexture = tailup;
+                    }
+                }
+
+                DrawTextureEx(
+                    currenttexture,
+                    {
+                        offsetX + snake[i].x * tilesize,
+                        offsetY + snake[i].y * tilesize
+                    },
+                    0.0f,
+                    2.0f,
+                    WHITE
                 );
+
             }
 
             //text
@@ -760,6 +881,8 @@ int main(){
         //draw guide
         else if(current == screen::guide){
 
+            DrawTextureEx(guidebackground, {0, 0}, 0, 2.0f, WHITE);
+
             DrawText("GUIDE", 500, 80, 80, BLACK);
 
             DrawText("W - Move Up", 400, 220, 30, BLACK);
@@ -787,6 +910,8 @@ int main(){
         }
         //draw stats
         else if(current == screen::stats){
+            DrawTextureEx(statbackground, {0, 0}, 0, 2.0f, WHITE);
+
             DrawText("STATISTICS", screenwidth / 2 - MeasureText("STATISTICS", 70) / 2, 80, 70, BLACK);
             DrawText(TextFormat("Games: %i", totalgames), 440, 200, 35, BLACK);
             DrawText(TextFormat("Wins: %i", totalwins), 440, 260, 35, BLACK);
@@ -817,5 +942,39 @@ int main(){
         }
     }
     savestats(totalgames, totalwins, totallosses, totalfruits, totalpowerups, totalpoints);
+    //unload background
+    UnloadTexture(menubackground);
+
+    //unload mode background
+    UnloadTexture(modebackground);
+
+    //unload stats background
+    UnloadTexture(statbackground);
+
+    //unload guide backgroundf
+    UnloadTexture(guidebackground);
+
+    //unload dragon head
+    UnloadTexture(headup);
+    UnloadTexture(headdown);
+    UnloadTexture(headright);
+    UnloadTexture(headleft);
+
+    //unloadd dragon tail
+    UnloadTexture(tailup);
+    UnloadTexture(taildown);
+    UnloadTexture(tailleft);
+    UnloadTexture(tailright);
+
+    //unload body
+    UnloadTexture(body);
+
+    //unload fruits
+    UnloadTexture(dragonfruit);
+    UnloadTexture(goldenfruit);
+    UnloadTexture(icefruit);
+    UnloadTexture(magicfruit);
+
+
     CloseWindow();
 }
