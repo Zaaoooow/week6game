@@ -146,6 +146,10 @@ int main(){
     Rectangle hardbutton = {440, 360, 400, 90};
     Rectangle endlessbutton = {440, 480, 400, 90};
 
+    //stats button
+    Rectangle statsbutton = {1050, 40, 190, 60};
+
+
     //create snake
     std::deque<Vector2> snake = {
         {15, 10},
@@ -225,6 +229,14 @@ int main(){
                 }
             }
         }
+        //stats input
+        else if(current == screen::stats){
+            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
+                if(CheckCollisionPointRec(mouse, backbutton)){
+                    current = screen::modes;
+                }
+            }
+        }
         //gamemode input
         else if(current == screen::modes){
             if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
@@ -251,6 +263,9 @@ int main(){
                 }
                 else if(CheckCollisionPointRec(mouse, backbutton)){
                     current = screen::menu;
+                }
+                else if(CheckCollisionPointRec(mouse, statsbutton)){
+                    current = screen::stats;
                 }
             }
         }
@@ -612,6 +627,9 @@ int main(){
             DrawText("HARD", 580, 385, 40, WHITE);
             DrawText("ENDLESS", 550, 505, 40, WHITE);
             DrawText("BACK", 75, 55, 30, WHITE);
+
+            DrawRectangleRec(statsbutton, CheckCollisionPointRec(mouse,statsbutton) ? GRAY : DARKGRAY);
+            DrawText("STATS", 1090, 55, 30, WHITE);
         }
         //draw gameplay
         else if(current == screen::gameplay){
@@ -767,7 +785,25 @@ int main(){
 
             DrawText("BACK", 75, 55, 30, WHITE);
         }
+        //draw stats
+        else if(current == screen::stats){
+            DrawText("STATISTICS", screenwidth / 2 - MeasureText("STATISTICS", 70) / 2, 80, 70, BLACK);
+            DrawText(TextFormat("Games: %i", totalgames), 440, 200, 35, BLACK);
+            DrawText(TextFormat("Wins: %i", totalwins), 440, 260, 35, BLACK);
+            DrawText(TextFormat("Losses %i", totallosses), 440, 320, 35, BLACK);
+            DrawText(TextFormat("Fruits: %i", totalfruits), 440, 380, 35, BLACK);
+            DrawText(TextFormat("Powerups: %i", totalpowerups), 440, 440, 35, BLACK);
+            DrawText(TextFormat("Total Points: %i", totalpoints), 440, 500, 35, BLACK);
 
+            DrawRectangleRec(backbutton, CheckCollisionPointRec(mouse, backbutton) ? GRAY : DARKGRAY);
+            DrawText("BACK", 75, 55, 30, WHITE);
+
+            float winrate = 0.0f;
+            if(totalgames > 0){
+                winrate = (float)totalwins / totalgames * 100;
+            }
+            DrawText(TextFormat("Win Rate: %.1f%%", winrate), 440, 560, 35, BLACK);
+        }
         EndDrawing();
     }
 
